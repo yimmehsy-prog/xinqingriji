@@ -1,0 +1,7 @@
+{
+  "name": "心语 (HeartLog)",
+  "description": "一个智能的心情日记应用。记录每天的点滴，使用 Google Gemini 分析您的情感，提供温暖的回应，并生成心情日历。",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
