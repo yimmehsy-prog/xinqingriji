@@ -1,3 +1,4 @@
+
 export interface MoodEntry {
   id: string;
   date: string; // ISO String for storage
@@ -5,6 +6,7 @@ export interface MoodEntry {
   moodScore: number; // 1 to 5
   emoji: string;
   aiComment?: string;
+  images?: string[]; // Array of base64 strings
   createdAt: number;
 }
 

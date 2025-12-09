@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { MoodEntry } from '../types';
 
@@ -54,6 +55,22 @@ const EntryList: React.FC<EntryListProps> = ({ entries }) => {
           <div className="text-gray-700 leading-relaxed mb-4 whitespace-pre-wrap text-sm md:text-base pl-2 border-l-4 border-indigo-100">
             {entry.content}
           </div>
+
+          {/* Image Gallery */}
+          {entry.images && entry.images.length > 0 && (
+            <div className={`grid gap-2 mb-4 ${entry.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+              {entry.images.map((img, idx) => (
+                <div key={idx} className="relative overflow-hidden rounded-xl bg-gray-100 aspect-square">
+                   <img 
+                      src={img} 
+                      alt={`Mood attachment ${idx}`} 
+                      className="w-full h-full object-cover transform hover:scale-105 transition-transform duration-500" 
+                      loading="lazy"
+                   />
+                </div>
+              ))}
+            </div>
+          )}
 
           {entry.aiComment && (
             <div className="bg-gradient-to-r from-purple-50 to-indigo-50 rounded-xl p-4 text-sm text-indigo-800 flex gap-3 items-start">
