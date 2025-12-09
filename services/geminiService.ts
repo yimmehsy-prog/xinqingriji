@@ -1,9 +1,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { MoodAnalysisResult } from "../types";
 
-// 移除模块作用域的初始化，防止在应用加载时因 process.env.API_KEY 未定义而崩溃
-// const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-
 export const analyzeMoodEntry = async (text: string): Promise<MoodAnalysisResult> => {
   if (!text || text.trim().length === 0) {
     return {
@@ -14,8 +11,14 @@ export const analyzeMoodEntry = async (text: string): Promise<MoodAnalysisResult
   }
 
   try {
-    // 在函数内部安全地获取 API Key
-    const apiKey = process.env.API_KEY;
+    // 安全地尝试获取 API Key
+    // 注意：在某些构建环境中直接访问 process 可能导致引用错误，因此使用 try-catch
+    let apiKey: string | undefined;
+    try {
+      apiKey = process.env.API_KEY;
+    } catch (e) {
+      console.warn("Environment variable access failed:", e);
+    }
 
     // 如果没有配置 Key，优雅降级，返回基础数据，避免报错
     if (!apiKey) {
