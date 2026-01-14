@@ -56,6 +56,14 @@ const EntryList: React.FC<EntryListProps> = ({ entries }) => {
             {entry.content}
           </div>
 
+          {/* AI Empathetic Feedback */}
+          {entry.aiComment && (
+            <div className="bg-indigo-50 p-4 rounded-xl mb-4 text-sm text-indigo-800 italic relative animate-fade-in border border-indigo-100">
+               <span className="absolute -top-3 -left-1 text-xl">✨</span>
+               {entry.aiComment}
+            </div>
+          )}
+
           {/* Image Gallery */}
           {entry.images && entry.images.length > 0 && (
             <div className={`grid gap-2 mb-4 ${entry.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
@@ -69,16 +77,6 @@ const EntryList: React.FC<EntryListProps> = ({ entries }) => {
                    />
                 </div>
               ))}
-            </div>
-          )}
-
-          {entry.aiComment && (
-            <div className="bg-gradient-to-r from-purple-50 to-indigo-50 rounded-xl p-4 text-sm text-indigo-800 flex gap-3 items-start">
-               <span className="text-lg">🤖</span>
-               <div className="flex-1">
-                 <span className="font-semibold text-indigo-900 block mb-1 text-xs uppercase tracking-wide">Gemini 暖心回应</span>
-                 {entry.aiComment}
-               </div>
             </div>
           )}
         </div>

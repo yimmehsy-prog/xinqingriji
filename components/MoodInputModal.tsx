@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { MoodEntry } from '../types';
 import { analyzeMoodEntry } from '../services/geminiService';
-import { MoodEntry, MoodAnalysisResult } from '../types';
 
 interface MoodInputModalProps {
   isOpen: boolean;
@@ -10,11 +10,20 @@ interface MoodInputModalProps {
   selectedDate: Date | null;
 }
 
+const MOOD_OPTIONS = [
+  { score: 1, emoji: '😭', label: '很难过' },
+  { score: 2, emoji: '🙁', label: '不开心' },
+  { score: 3, emoji: '😐', label: '一般般' },
+  { score: 4, emoji: '🙂', label: '还不错' },
+  { score: 5, emoji: '😄', label: '真开心' },
+];
+
 const MoodInputModal: React.FC<MoodInputModalProps> = ({ isOpen, onClose, onSave, selectedDate }) => {
   const [content, setContent] = useState('');
   const [images, setImages] = useState<string[]>([]);
+  const [selectedMood, setSelectedMood] = useState<number>(3);
   const [isListening, setIsListening] = useState(false);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const recognitionRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -23,7 +32,8 @@ const MoodInputModal: React.FC<MoodInputModalProps> = ({ isOpen, onClose, onSave
     if (isOpen) {
       setContent('');
       setImages([]);
-      setIsAnalyzing(false);
+      setSelectedMood(3);
+      setIsSaving(false);
     }
   }, [isOpen]);
 
@@ -75,7 +85,6 @@ const MoodInputModal: React.FC<MoodInputModalProps> = ({ isOpen, onClose, onSave
     }
   };
 
-  // 压缩图片以节省 LocalStorage 空间
   const compressImage = (file: File): Promise<string> => {
     return new Promise((resolve) => {
       const reader = new FileReader();
@@ -106,7 +115,6 @@ const MoodInputModal: React.FC<MoodInputModalProps> = ({ isOpen, onClose, onSave
           canvas.height = height;
           const ctx = canvas.getContext('2d');
           ctx?.drawImage(img, 0, 0, width, height);
-          // 使用 JPEG 格式压缩，质量 0.6
           resolve(canvas.toDataURL('image/jpeg', 0.6));
         };
       };
@@ -132,7 +140,6 @@ const MoodInputModal: React.FC<MoodInputModalProps> = ({ isOpen, onClose, onSave
       }
     }
     setImages(prev => [...prev, ...newImages]);
-    // 重置 input，否则删除后不能再次上传同一张
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -143,42 +150,33 @@ const MoodInputModal: React.FC<MoodInputModalProps> = ({ isOpen, onClose, onSave
   const handleSave = async () => {
     if (!content.trim() && images.length === 0) return;
 
-    setIsAnalyzing(true);
-    try {
-      // AI Analysis (passing images now)
-      const analysis: MoodAnalysisResult = await analyzeMoodEntry(content, images);
-      
-      const newEntry: MoodEntry = {
-        id: crypto.randomUUID(),
-        date: selectedDate ? selectedDate.toISOString() : new Date().toISOString(),
-        content,
-        moodScore: analysis.score,
-        emoji: analysis.emoji,
-        aiComment: analysis.comment,
-        images: images,
-        createdAt: Date.now()
-      };
+    setIsSaving(true);
 
-      onSave(newEntry);
-      onClose();
-    } catch (e) {
-      console.error(e);
-      // Fallback save without AI
-      const newEntry: MoodEntry = {
-        id: crypto.randomUUID(),
-        date: selectedDate ? selectedDate.toISOString() : new Date().toISOString(),
-        content,
-        moodScore: 3,
-        emoji: '📝',
-        aiComment: '记录成功 (AI 分析暂时不可用)',
-        images: images,
-        createdAt: Date.now()
-      };
-      onSave(newEntry);
-      onClose();
-    } finally {
-      setIsAnalyzing(false);
+    // Call Gemini AI for mood analysis and empathetic response
+    let aiComment = '';
+    if (content.trim()) {
+      const analysis = await analyzeMoodEntry(content);
+      if (analysis) {
+        aiComment = analysis.comment;
+      }
     }
+
+    const selectedMoodData = MOOD_OPTIONS.find(m => m.score === selectedMood) || MOOD_OPTIONS[2];
+    
+    const newEntry: MoodEntry = {
+      id: crypto.randomUUID(),
+      date: selectedDate ? selectedDate.toISOString() : new Date().toISOString(),
+      content,
+      moodScore: selectedMood,
+      emoji: selectedMoodData.emoji,
+      aiComment,
+      images: images,
+      createdAt: Date.now()
+    };
+
+    onSave(newEntry);
+    onClose();
+    setIsSaving(false);
   };
 
   if (!isOpen) return null;
@@ -200,26 +198,48 @@ const MoodInputModal: React.FC<MoodInputModalProps> = ({ isOpen, onClose, onSave
 
         {/* Content */}
         <div className="p-6 overflow-y-auto custom-scrollbar">
+          {/* Mood Selector */}
+          <div className="mb-6">
+            <label className="block text-gray-700 text-sm font-bold mb-3 text-center">
+              此时此刻的心情如何？
+            </label>
+            <div className="flex justify-between items-center bg-gray-50 p-4 rounded-2xl border border-gray-100">
+              {MOOD_OPTIONS.map((option) => (
+                <button
+                  key={option.score}
+                  onClick={() => setSelectedMood(option.score)}
+                  className={`flex flex-col items-center gap-1 transition-all duration-200 transform ${
+                    selectedMood === option.score 
+                      ? 'scale-125 opacity-100' 
+                      : 'scale-100 opacity-40 hover:opacity-70'
+                  }`}
+                >
+                  <span className="text-3xl">{option.emoji}</span>
+                  <span className={`text-[10px] font-medium ${selectedMood === option.score ? 'text-indigo-600' : 'text-gray-400'}`}>
+                    {option.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="mb-4">
             <label className="block text-gray-700 text-sm font-bold mb-2">
-              今天发生了什么？
+              写下点什么吧...
             </label>
             <div className="relative">
               <textarea
                 className="w-full h-40 p-4 text-gray-700 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none bg-gray-50"
-                placeholder="写下感受，或上传照片..."
+                placeholder="这一刻的想法，或者上传一张照片..."
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                disabled={isAnalyzing}
               ></textarea>
               
               <div className="absolute bottom-3 right-3 flex gap-2">
-                 {/* Image Upload Button */}
                  <button
                   onClick={() => fileInputRef.current?.click()}
                   className="p-3 bg-white text-gray-500 hover:text-indigo-600 border border-gray-100 rounded-full shadow-md transition-all"
                   title="添加图片"
-                  disabled={isAnalyzing}
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -234,7 +254,6 @@ const MoodInputModal: React.FC<MoodInputModalProps> = ({ isOpen, onClose, onSave
                   onChange={handleImageUpload}
                 />
 
-                {/* Voice Input Button */}
                 <button
                   onClick={toggleListening}
                   className={`p-3 rounded-full shadow-md transition-all ${
@@ -243,7 +262,6 @@ const MoodInputModal: React.FC<MoodInputModalProps> = ({ isOpen, onClose, onSave
                       : 'bg-white text-gray-500 hover:text-indigo-600 border border-gray-100'
                   }`}
                   title="语音输入"
-                  disabled={isAnalyzing}
                 >
                   {isListening ? (
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" viewBox="0 0 20 20" fill="currentColor">
@@ -281,31 +299,26 @@ const MoodInputModal: React.FC<MoodInputModalProps> = ({ isOpen, onClose, onSave
           <div className="flex flex-col gap-2">
             <button
               onClick={handleSave}
-              disabled={isAnalyzing || (!content.trim() && images.length === 0)}
+              disabled={isSaving || (!content.trim() && images.length === 0)}
               className={`w-full py-3 rounded-xl text-white font-semibold shadow-lg transition-all flex items-center justify-center gap-2 ${
-                isAnalyzing || (!content.trim() && images.length === 0)
+                isSaving || (!content.trim() && images.length === 0)
                   ? 'bg-gray-300 cursor-not-allowed'
                   : 'bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 transform hover:-translate-y-0.5'
               }`}
             >
-              {isAnalyzing ? (
+              {isSaving ? (
                 <>
                   <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                   </svg>
-                  AI 正在分析...
+                  AI 正在倾听...
                 </>
               ) : (
-                <>
-                  <span>✨</span> 生成心情日记
-                </>
+                <><span>💾</span> 保存心情日记</>
               )}
             </button>
           </div>
-          <p className="text-xs text-gray-400 text-center mt-4">
-             Gemini AI 将结合您的文字和图片分析情感
-          </p>
         </div>
       </div>
     </div>
